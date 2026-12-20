@@ -1,0 +1,12 @@
+{
+  "name": "unicode-ident-rattle",
+  "version": "0.1.0",
+  "description": "Use unicode-ident-rattle, proved XID_Start and XID_Continue for Rattle: which characters an identifier may have, for every character, as Unicode 18.0.0 says.",
+  "author": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/jiayaoqijia/unicode-ident-rattle",
+  "repository": "https://github.com/jiayaoqijia/unicode-ident-rattle"
+}

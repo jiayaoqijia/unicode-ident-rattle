@@ -1,0 +1,18 @@
+-- Copyright 2026 The unicode-ident-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What a name is, for this example: a character of XID_Start or `_`, and then any number of XID_Continue.
+
+from Prim.Native.Nat use ℕ
+from Rattle.unicode_ident.specs use XID_Continue, XID_Start
+from native.Bool use eqb
+from std.Bool use Bool, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub all_continue : List ℕ → Bool
+all_continue [] = true
+all_continue (c ∷ rest) = XID_Continue c && all_continue rest
+
+abbrev pub is_name : List ℕ → Bool
+is_name [] = false
+is_name (c ∷ rest) = (eqb c 0x5F || XID_Start c) && all_continue rest

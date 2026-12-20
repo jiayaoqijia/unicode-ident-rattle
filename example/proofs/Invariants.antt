@@ -1,0 +1,20 @@
+-- Copyright 2026 The unicode-ident-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Text.Characters use characters_of
+from Rattle.core.specs.Text.Utf8 use IsUtf8
+use Rattle.example.crate.given
+from Rattle.example.specs use all_continue
+use Rattle.example.specs as specs
+from std.Path use ◌≡◌
+
+-- The characters that are left decide whether the text is a name.
+abbrev pub is_name {𝓁} : given.is_name-given {𝓁, _}
+is_name = record {
+  loop-ch = λ now.
+      IsUtf8 now.ch-iterator
+      × (specs.is_name (characters_of now.args.text.now) ≡ all_continue (characters_of now.ch-iterator));
+}

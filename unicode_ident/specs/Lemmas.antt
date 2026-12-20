@@ -1,0 +1,121 @@
+-- Copyright 2026 The unicode-ident-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What follows from the definition, for callers and as a check on the lists. The proof checker computes most of it.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric
+from Rattle.unicode_ident.specs use XID_Continue, XID_Start, continue_ranges, is_in, start_ranges
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- ---- The form of the lists
+
+-- The first range starts at `bound` or later, each ends where it starts or later, and between two of them is a gap.
+-- So the ranges are in order, and none could be joined with the next.
+abbrev pub apart : (bound : ℕ) → List (ℕ × ℕ) → Bool
+apart _ [] = true
+apart bound (range ∷ rest) = leb bound range.0 && leb range.0 range.1 && apart (range.1 + 2) rest
+
+pub start_apart : apart 0 start_ranges ≡ true
+unfolding start_ranges
+start_apart = refl
+
+pub continue_apart : apart 0 continue_ranges ≡ true
+unfolding continue_ranges
+continue_apart = refl
+
+-- ---- Each character that may start an identifier may also follow in one
+
+-- Whether each range of the first list is within one of the second. Both are in order.
+abbrev skip : (low : ℕ) → List (ℕ × ℕ) → List (ℕ × ℕ)
+skip _ [] = []
+skip low (range ∷ rest) = cond (ltb range.1 low) (skip low rest) (range ∷ rest)
+
+abbrev holds : (ℕ × ℕ) → List (ℕ × ℕ) → Bool
+holds _ [] = false
+holds part (range ∷ _) = leb range.0 part.0 && leb part.1 range.1
+
+abbrev covers : (parts ranges : List (ℕ × ℕ)) → Bool
+covers [] _ = true
+covers (part ∷ parts) ranges = let left = skip part.0 ranges in holds part left && covers parts left
+
+skip_is : (low c : ℕ) (ranges : List (ℕ × ℕ)) → is_in (skip low ranges) c ≡ true → is_in ranges c ≡ true
+skip_is _ _ [] is = is
+skip_is low c (range ∷ rest) is = go (ltb range.1 low) (skip_is low c rest) is
+  where
+    go : (b : Bool) → (is_in (skip low rest) c ≡ true → is_in rest c ≡ true) →
+        is_in (cond b (skip low rest) (range ∷ rest)) c ≡ true → is_in (range ∷ rest) c ≡ true
+    go true later is = grind_qf only (later is)
+    go false _ is = is
+
+holds_is : (c : ℕ) (part : ℕ × ℕ) (ranges : List (ℕ × ℕ)) → holds part ranges ≡ true →
+    (leb part.0 c && leb c part.1) ≡ true → is_in ranges c ≡ true
+holds_is c part [] fine _ = absurd (cc only fine)
+holds_is c part (range ∷ rest) fine is = grind_qf only (fine, is)
+
+covers_is : (c : ℕ) (parts ranges : List (ℕ × ℕ)) → covers parts ranges ≡ true → is_in parts c ≡ true →
+    is_in ranges c ≡ true
+covers_is c [] ranges _ is = absurd (cc only is)
+covers_is c (part ∷ parts) ranges fine is =
+    skip_is part.0 c ranges
+      (go (leb part.0 c && leb c part.1) refl (holds_is c part (skip part.0 ranges) (grind_qf only fine))
+        (covers_is c parts (skip part.0 ranges) (grind_qf only fine)))
+  where
+    go : (b : Bool) → (leb part.0 c && leb c part.1) ≡ b →
+        ((leb part.0 c && leb c part.1) ≡ true → is_in (skip part.0 ranges) c ≡ true) →
+        (is_in parts c ≡ true → is_in (skip part.0 ranges) c ≡ true) → is_in (skip part.0 ranges) c ≡ true
+    go true here own _ = own here
+    go false here _ later = later (grind_qf only (is, here))
+
+covered : covers start_ranges continue_ranges ≡ true
+unfolding start_ranges continue_ranges
+covered = refl
+
+pub start-continue : (c : ℕ) → XID_Start c ≡ true → XID_Continue c ≡ true
+start-continue c = covers_is c start_ranges continue_ranges covered
+
+-- ---- ASCII
+
+abbrev every : ℕ → (ℕ → Bool) → Bool
+every zero _ = true
+every (suc n) test = test n && every n test
+
+every_is : (n : ℕ) (test : ℕ → Bool) (i : ℕ) → every n test ≡ true → i < n → test i ≡ true
+every_is zero test i _ below = absurd omega
+every_is (suc n) test i fine below =
+    let here : test n ≡ true = grind_qf only fine in
+    let others : every n test ≡ true = grind_qf only fine in
+    let cases : (i ≡ n) ⊎ (i < n) = omega in
+      elim cases [ inl same ↦ ap test same ∙ here | inr less ↦ every_is n test i others less ]
+
+abbrev alike : Bool → Bool → Bool
+alike true b = b
+alike false b = cond b false true
+
+alike_is : (a b : Bool) → alike a b ≡ true → a ≡ b
+alike_is true true _ = refl
+alike_is true false clash = absurd (cc only clash)
+alike_is false true clash = absurd (cc only clash)
+alike_is false false _ = refl
+
+ascii_starts : every 128 (λ c. alike (XID_Start c) (is_ascii_alphabetic c)) ≡ true
+unfolding start_ranges
+ascii_starts = refl
+
+ascii_continues : every 128 (λ c. alike (XID_Continue c) (is_ascii_alphanumeric c || eqb c 0x5F)) ≡ true
+unfolding continue_ranges
+ascii_continues = refl
+
+-- In ASCII, the letters may start an identifier. The letters, the digits and `_` may follow.
+pub start-ascii : (c : ℕ) → c < 128 → XID_Start c ≡ is_ascii_alphabetic c
+start-ascii c small =
+    alike_is _ _ (every_is 128 (λ c. alike (XID_Start c) (is_ascii_alphabetic c)) c ascii_starts small)
+
+pub continue-ascii : (c : ℕ) → c < 128 → XID_Continue c ≡ (is_ascii_alphanumeric c || eqb c 0x5F)
+continue-ascii c small =
+    alike_is _ _
+      (every_is 128 (λ c. alike (XID_Continue c) (is_ascii_alphanumeric c || eqb c 0x5F)) c ascii_continues small)

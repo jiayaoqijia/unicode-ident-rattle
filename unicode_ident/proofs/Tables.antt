@@ -1,0 +1,87 @@
+-- Copyright 2026 The unicode-ident-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The tables say what the definition says. The proof checker computes both, 512 code points at a time.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Tables {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.unicode_ident.crate.contracts {𝓁} use
+    tables-LEAF-value, tables-TRIE_CONTINUE-value, tables-TRIE_START-value
+from Rattle.unicode_ident.crate.proofs.Bytes use all_bytes, chunk, halves
+from Rattle.unicode_ident.crate.proofs.Lookup use Entry, in_ascii, says
+from Rattle.unicode_ident.crate.proofs.Walk use agree
+from Rattle.unicode_ident.crate.proofs.Windows use from_base, window
+from Rattle.unicode_ident.specs use continue_ranges, is_in, start_ranges
+from Rattle.unicode_ident.specs.Lemmas use continue_apart, start_apart
+from native.Bits use test_bit
+from native.List use get_elem?, get_or
+from std.Bool use true
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+pub leaf_bytes : all_bytes tables-LEAF-value.field-0 ≡ true
+leaf_bytes = refl
+
+pub start_ascii : window 0 128 start_ranges ≡ 0x7fffffe07fffffe0000000000000000
+unfolding start_ranges
+start_ascii = refl
+
+pub continue_ascii : window 0 128 continue_ranges ≡ 0x7fffffe87fffffe03ff000000000000
+unfolding continue_ranges
+continue_ascii = refl
+
+-- The leaves have no bits for ASCII, so the ranges there are left out.
+pub start_agrees :
+    agree (halves 252 tables-LEAF-value.field-0) 0 tables-TRIE_START-value.field-0 0
+      (from_base 128 start_ranges)
+    ≡ true
+unfolding start_ranges
+start_agrees = refl
+
+pub continue_agrees :
+    agree (halves 252 tables-LEAF-value.field-0) 96 tables-TRIE_CONTINUE-value.field-0 0
+      (from_base 128 continue_ranges)
+    ≡ true
+unfolding continue_ranges
+continue_agrees = refl
+
+-- Past the end of its trie, the code takes the first chunk of a property. Nothing is set there.
+pub start_zero : get_elem? tables-TRIE_START-value.field-0 17 ≡ some 0
+start_zero = refl
+
+pub start_blank : chunk (halves 252 tables-LEAF-value.field-0) 0 ≡ 0
+start_blank = refl
+
+pub continue_zero : get_elem? tables-TRIE_CONTINUE-value.field-0 17 ≡ some 0
+continue_zero = refl
+
+pub continue_blank : chunk (halves 252 tables-LEAF-value.field-0) 96 ≡ 0
+continue_blank = refl
+
+-- ---- What follows for a character
+
+pub start_in_ascii : (c : ℕ) → c < 128 →
+    test_bit 0x7fffffe07fffffe0000000000000000 c ≡ is_in start_ranges c
+start_in_ascii c = in_ascii start_ranges 0x7fffffe07fffffe0000000000000000 c start_apart start_ascii
+
+pub start_says : (c t : ℕ) → 128 ≤ c → Entry tables-TRIE_START-value.field-0 (c / 8 / 64) t →
+    (suc (0 + t) < 252)
+      × (test_bit (get_or tables-LEAF-value.field-0 (32 * (0 + t) + c / 8 % 64) 0) (c % 8)
+        ≡ is_in start_ranges c)
+start_says c t =
+    says tables-LEAF-value.field-0 tables-TRIE_START-value.field-0 start_ranges 0 c t leaf_bytes refl
+      start_apart start_agrees start_blank omega
+
+pub continue_in_ascii : (c : ℕ) → c < 128 →
+    test_bit 0x7fffffe87fffffe03ff000000000000 c ≡ is_in continue_ranges c
+continue_in_ascii c = in_ascii continue_ranges 0x7fffffe87fffffe03ff000000000000 c continue_apart continue_ascii
+
+pub continue_says : (c t : ℕ) → 128 ≤ c → Entry tables-TRIE_CONTINUE-value.field-0 (c / 8 / 64) t →
+    (suc (96 + t) < 252)
+      × (test_bit (get_or tables-LEAF-value.field-0 (32 * (96 + t) + c / 8 % 64) 0) (c % 8)
+        ≡ is_in continue_ranges c)
+continue_says c t =
+    says tables-LEAF-value.field-0 tables-TRIE_CONTINUE-value.field-0 continue_ranges 96 c t leaf_bytes refl
+      continue_apart continue_agrees continue_blank omega

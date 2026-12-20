@@ -1,0 +1,121 @@
+-- Copyright 2026 The unicode-ident-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers to the goals that the default tactic leaves.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Bytes
+pub mod Windows
+pub mod Walk
+pub mod Lookup
+pub mod Tables
+
+from Prim.Native.Nat use ◌%◌, ◌*◌, ◌+◌, ◌/◌
+use Rattle.unicode_ident.crate.needs as needs
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.unicode_ident.crate.contracts use
+    tables-LEAF-value, tables-TRIE_CONTINUE-value, tables-TRIE_START-value
+from Rattle.unicode_ident.crate.proofs.Lookup use element, entry, half_bit, low_bit
+use Rattle.unicode_ident.crate.proofs.Tables as tables
+from native.Bits use test_bit
+from std.Logic use inl, inr
+from std.Path use ap, refl, sym, ◌∙◌
+
+pub ruleset default_tactic = auto
+
+pub has_bit-returns {𝓁} : needs.has_bit-returns-goal {𝓁}
+has_bit-returns known =
+    half_bit known.if-i-lt64.half known.args.table known.args.i (known.args.i % 64) refl
+      (elim known.if-i-lt64.branch [
+        | inl way ↦ inl (way.if-i-lt64.is, way.half-is ∙ way.half.is)
+        | inr way ↦ inr (way.if-i-lt64.is, way.half-is ∙ way.half.is)
+      ])
+      known.requires
+
+-- ---- is_xid_start
+
+pub is_xid_start-returns-then-is_ascii {𝓁} : needs.is_xid_start-returns-then-is_ascii-goal {𝓁}
+is_xid_start-returns-then-is_ascii known =
+    known.has_bit.ensures.value
+    ∙ tables.start_in_ascii {𝓁} known.args.ch (grind_qf only (known.is_ascii.ensures.value, known.if-is_ascii.is))
+
+pub is_xid_start-in_bounds-value-field-0-2 {𝓁} : needs.is_xid_start-in_bounds-value-field-0-2-goal {𝓁}
+is_xid_start-in_bounds-value-field-0-2 known =
+    let c = known.args.ch in
+    let t = known.element-value-field-0.value in
+    let found =
+      tables.start_says {𝓁} c t (grind_qf only (known.is_ascii.ensures.value, known.if-is_ascii.is))
+        (entry (tables-TRIE_START-value {𝓁}).field-0 (c / 8 / 64) 17 known.place.result known.len.result
+          known.if-place-len.value t (tables.start_zero {𝓁}) known.place.is known.len.ensures.value
+          (elim known.if-place-len.branch [
+            | inl way ↦ inl (way.if-place-len.is, way.value-is)
+            | inr way ↦ inr (way.if-place-len.is, way.value-is)
+          ])
+          known.element-value-field-0.is) in
+      omega only (known.offset.is, found.0)
+
+pub is_xid_start-returns {𝓁} : needs.is_xid_start-returns-goal {𝓁}
+is_xid_start-returns known =
+    let c = known.args.ch in
+    let t = known.element-value-field-0.value in
+    let found =
+      tables.start_says {𝓁} c t (grind_qf only (known.is_ascii.ensures.value, known.if-is_ascii.is))
+        (entry (tables-TRIE_START-value {𝓁}).field-0 (c / 8 / 64) 17 known.place.result known.len.result
+          known.if-place-len.value t (tables.start_zero {𝓁}) known.place.is known.len.ensures.value
+          (elim known.if-place-len.branch [
+            | inl way ↦ inl (way.if-place-len.is, way.value-is)
+            | inr way ↦ inr (way.if-place-len.is, way.value-is)
+          ])
+          known.element-value-field-0.is) in
+      low_bit known.element-value-field-0-2.value (c % 8)
+      ∙ ap (λ v. test_bit v (c % 8))
+          (sym
+            (element (tables-LEAF-value {𝓁}).field-0 known.offset.result (32 * (0 + t) + c / 8 % 64)
+              known.element-value-field-0-2.value (omega only (known.offset.is, found.0))
+              (omega only known.offset.is) known.element-value-field-0-2.is))
+      ∙ found.1
+
+-- ---- is_xid_continue
+
+pub is_xid_continue-returns-then-is_ascii {𝓁} : needs.is_xid_continue-returns-then-is_ascii-goal {𝓁}
+is_xid_continue-returns-then-is_ascii known =
+    known.has_bit.ensures.value
+    ∙ tables.continue_in_ascii {𝓁} known.args.ch (grind_qf only (known.is_ascii.ensures.value, known.if-is_ascii.is))
+
+pub is_xid_continue-in_bounds-value-field-0-2 {𝓁} : needs.is_xid_continue-in_bounds-value-field-0-2-goal {𝓁}
+is_xid_continue-in_bounds-value-field-0-2 known =
+    let c = known.args.ch in
+    let t = known.element-value-field-0.value in
+    let found =
+      tables.continue_says {𝓁} c t (grind_qf only (known.is_ascii.ensures.value, known.if-is_ascii.is))
+        (entry (tables-TRIE_CONTINUE-value {𝓁}).field-0 (c / 8 / 64) 17 known.place.result known.len.result
+          known.if-place-len.value t (tables.continue_zero {𝓁}) known.place.is known.len.ensures.value
+          (elim known.if-place-len.branch [
+            | inl way ↦ inl (way.if-place-len.is, way.value-is)
+            | inr way ↦ inr (way.if-place-len.is, way.value-is)
+          ])
+          known.element-value-field-0.is) in
+      omega only (known.offset.is, found.0)
+
+pub is_xid_continue-returns {𝓁} : needs.is_xid_continue-returns-goal {𝓁}
+is_xid_continue-returns known =
+    let c = known.args.ch in
+    let t = known.element-value-field-0.value in
+    let found =
+      tables.continue_says {𝓁} c t (grind_qf only (known.is_ascii.ensures.value, known.if-is_ascii.is))
+        (entry (tables-TRIE_CONTINUE-value {𝓁}).field-0 (c / 8 / 64) 17 known.place.result known.len.result
+          known.if-place-len.value t (tables.continue_zero {𝓁}) known.place.is known.len.ensures.value
+          (elim known.if-place-len.branch [
+            | inl way ↦ inl (way.if-place-len.is, way.value-is)
+            | inr way ↦ inr (way.if-place-len.is, way.value-is)
+          ])
+          known.element-value-field-0.is) in
+      low_bit known.element-value-field-0-2.value (c % 8)
+      ∙ ap (λ v. test_bit v (c % 8))
+          (sym
+            (element (tables-LEAF-value {𝓁}).field-0 known.offset.result (32 * (96 + t) + c / 8 % 64)
+              known.element-value-field-0-2.value (omega only (known.offset.is, found.0))
+              (omega only known.offset.is) known.element-value-field-0-2.is))
+      ∙ found.1

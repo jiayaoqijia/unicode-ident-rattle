@@ -1,0 +1,39 @@
+// Copyright 2026 The unicode-ident-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Tells names from other texts, with a proof that it does so for every text.
+
+#![targets("x86_64-linux")]
+
+use unicode_ident::{is_xid_continue, is_xid_start};
+
+ghost { from Rattle.core.specs.Text.Characters use characters_of };
+
+/// Whether the text is a name: it starts with a character of XID_Start or `_`, and goes on with XID_Continue.
+#[total]
+pub fn is_name(text: &str) -> bool
+    ensures { result ≡ specs.is_name (characters_of text.now) }
+{
+    let mut rest = text.chars();
+    let Some(first) = rest.next() else { return false };
+    if first != '_' && !is_xid_start(first) {
+        return false;
+    }
+    for ch in rest {
+        if !is_xid_continue(ch) {
+            return false;
+        }
+    }
+    true
+}
+
+#[unconfined]
+fn main() {
+    assert!(is_xid_start('a') && is_xid_start('é') && is_xid_start('名'));
+    assert!(!is_xid_start('1') && !is_xid_start('_') && !is_xid_start('-'));
+    assert!(is_xid_continue('1') && is_xid_continue('_') && !is_xid_continue('-'));
+
+    for text in ["name", "_x1", "größe", "名前", "1st", "to-do", ""] {
+        println!("{:?}: {}", text, is_name(text));
+    }
+}

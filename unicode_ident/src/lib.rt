@@ -1,0 +1,57 @@
+// Copyright 2026 The unicode-ident-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Which characters an identifier may start with, and which may follow, as in the Rust crate unicode-ident.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod tables;
+
+ghost { from native.Bits use test_bit };
+
+use tables::{
+    ASCII_CONTINUE, ASCII_START, CHUNK, LEAF, LEAF_CONTINUE, LEAF_START, TRIE_CONTINUE, TRIE_START, ZERO_CONTINUE,
+    ZERO_START,
+};
+
+/// The version of Unicode whose data this is.
+pub const UNICODE_VERSION: (u8, u8, u8) = (18, 0, 0);
+
+/// Whether a bit of the number is set. It only looks at the half that has the bit, which is faster than a shift of all.
+#[inline]
+fn has_bit(table: u128, i: u32) -> bool
+    requires { i < 128 }
+    ensures { result ≡ test_bit table i }
+{
+    let half = if i < 64 { (table % (1 << 64)) as u64 } else { (table >> 64) as u64 };
+    half >> (i % 64) & 1 != 0
+}
+
+/// Whether the character has the Unicode property XID_Start.
+#[inline]
+pub fn is_xid_start(ch: char) -> bool
+    ensures { result ≡ specs.XID_Start ch }
+{
+    if ch.is_ascii() {
+        return has_bit(ASCII_START, ch as u32);
+    }
+    let place = ch as usize / 8 / CHUNK;
+    let chunk = TRIE_START.0[if place < TRIE_START.0.len() { place } else { ZERO_START }];
+    let offset = LEAF_START + chunk as usize * (CHUNK / 2) + ch as usize / 8 % CHUNK;
+    LEAF.0[offset] >> (ch as u32 % 8) & 1 != 0
+}
+
+/// Whether the character has the Unicode property XID_Continue.
+#[inline]
+pub fn is_xid_continue(ch: char) -> bool
+    ensures { result ≡ specs.XID_Continue ch }
+{
+    if ch.is_ascii() {
+        return has_bit(ASCII_CONTINUE, ch as u32);
+    }
+    let place = ch as usize / 8 / CHUNK;
+    let chunk = TRIE_CONTINUE.0[if place < TRIE_CONTINUE.0.len() { place } else { ZERO_CONTINUE }];
+    let offset = LEAF_CONTINUE + chunk as usize * (CHUNK / 2) + ch as usize / 8 % CHUNK;
+    LEAF.0[offset] >> (ch as u32 % 8) & 1 != 0
+}
